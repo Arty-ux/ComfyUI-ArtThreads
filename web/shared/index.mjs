@@ -31,7 +31,7 @@ export {
   findNode,
   collectNodesByClass,
   installGraphPromptHook,
-} from "./graph_prompt.mjs";
+} from "./graph_prompt.mjs?v=video-input-2";
 
 export {
   BRAND,

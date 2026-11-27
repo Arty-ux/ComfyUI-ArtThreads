@@ -1,5 +1,5 @@
 import { app } from "/scripts/app.js";
-import { installGraphPromptHook, onGraphToPrompt } from "../shared/graph_prompt.mjs";
+import { installGraphPromptHook, onGraphToPrompt } from "../shared/graph_prompt.mjs?v=video-input-2";
 import { installArtThreadsChangeNet } from "../shared/graph_changed.mjs";
 
 const GOOD_AUX = "arty-ux/ComfyUI-ArtThreads";

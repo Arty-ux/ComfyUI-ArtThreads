@@ -7,7 +7,7 @@
 import { app } from "/scripts/app.js";
 import { isVueNodes } from "../shared/nodes2.mjs";
 import { isGraphLoading } from "../shared/graph_loading.mjs";
-import { registerPromptInjector } from "../shared/graph_prompt.mjs";
+import { registerPromptInjector } from "../shared/graph_prompt.mjs?v=video-input-2";
 import { registerNodeSettings, repaintAccent } from "../shared/node_settings.mjs";
 import { CLASS, HIDDEN_INPUT, MIN_W, DEFAULT_W, injectedState } from "./core.mjs?v=2";
 import { buildFace, renderFace, destroyFace, bodyHeight, injectCSS } from "./ui.mjs?v=2";

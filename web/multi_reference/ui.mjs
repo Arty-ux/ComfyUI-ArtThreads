@@ -4,11 +4,11 @@ import { ACC, accentOf } from "../shared/node_settings.mjs";
 import { placeZoomedPopup } from "../shared/popup_zoom.mjs";
 import {
   CARD_PREVIEW_H,
-  MAX_IMAGES,
+  imageLimit,
   appendWithinLimit,
   readState,
   writeState,
-} from "./core.mjs";
+} from "./core.mjs?v=video-input-2";
 import { imageFileUrl, listImageFiles, uploadImage } from "./api.mjs";
 
 const ROOT = "at-mr-root";
@@ -248,6 +248,7 @@ function isImageFile(file) {
 
 export function buildFace(node) {
   injectCSS();
+  const limit = imageLimit(node);
   const root = document.createElement("div");
   root.className = ROOT;
   root.tabIndex = 0;
@@ -306,11 +307,11 @@ export function buildFace(node) {
   }
 
   function appendNames(names) {
-    const result = appendWithinLimit(getFiles(), names, MAX_IMAGES);
+    const result = appendWithinLimit(getFiles(), names, limit);
     if (result.addedCount > 0) setFiles(result.paths);
     if (result.skippedCount > 0) {
       showToast(
-        `MiniMax H3 accepts up to ${MAX_IMAGES} reference images. ` +
+        `This workflow accepts up to ${limit} reference images. ` +
         `${result.skippedCount} image${result.skippedCount === 1 ? " was" : "s were"} not added.`
       );
     }
@@ -320,10 +321,10 @@ export function buildFace(node) {
   async function uploadFiles(fileList) {
     const files = Array.from(fileList || []).filter(isImageFile);
     if (!files.length) return;
-    const remaining = Math.max(0, MAX_IMAGES - getFiles().length);
+    const remaining = Math.max(0, limit - getFiles().length);
     if (remaining <= 0) {
       showToast(
-        `MiniMax H3 accepts up to ${MAX_IMAGES} reference images. ` +
+        `This workflow accepts up to ${limit} reference images. ` +
         `${files.length} image${files.length === 1 ? " was" : "s were"} not added.`
       );
       return;
@@ -343,7 +344,7 @@ export function buildFace(node) {
     const notices = [];
     if (limitSkip > 0) {
       notices.push(
-        `MiniMax H3 accepts up to ${MAX_IMAGES} reference images. ` +
+        `This workflow accepts up to ${limit} reference images. ` +
         `${limitSkip} image${limitSkip === 1 ? " was" : "s were"} not added.`
       );
     }
@@ -437,7 +438,7 @@ export function buildFace(node) {
   function render() {
     root.style.setProperty("--at-acc", accentOf(node));
     const files = getFiles();
-    count.textContent = `${files.length} / ${MAX_IMAGES} images`;
+    count.textContent = `${files.length} / ${limit}`;
     if (!files.length) {
       grid.replaceChildren();
       const empty = document.createElement("div");

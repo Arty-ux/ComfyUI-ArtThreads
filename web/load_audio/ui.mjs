@@ -288,7 +288,7 @@ function clampLockStart(node, duration) {
  * is wired, because the wire wins anyway, and it means unplugging later gives
  * the whole file rather than a leftover.
  */
-function selectFile(node, name) {
+export function selectFile(node, name) {
   stopPlay(node);
   // `length` goes too. It is still read on the wired-but-unknown path, so a
   // leftover from the previous file shows up as the stand-in window length on
@@ -303,9 +303,10 @@ function selectFile(node, name) {
   // under the SAME name - so the box kept drawing the old recording, and worse,
   // restored the old duration, making clicks map to the wrong times.
   node._atLaPeaks = null;
+  node._atLaToken = (node._atLaToken || 0) + 1;
 }
 
-export function buildFace(node, openPanel) {
+export function buildFace(node, openPanel, onFileChange) {
   injectCSS();
   const root = document.createElement("div");
   root.className = ROOT;
@@ -324,6 +325,7 @@ export function buildFace(node, openPanel) {
   file.addEventListener("click", () => openPicker(node, file, (name) => {
     selectFile(node, name);
     renderFace(node);
+    onFileChange?.();
   }));
 
   const up = document.createElement("div");
@@ -348,6 +350,7 @@ export function buildFace(node, openPanel) {
         return;
       }
       renderFace(node);
+      onFileChange?.();
     });
     inp.click();
   });

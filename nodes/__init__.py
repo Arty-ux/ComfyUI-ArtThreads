@@ -33,6 +33,7 @@ _modules = [
         "reference_to_image",
         "ltx_unpack_references",
         "ltx_still_length",
+        "h3_video_reference",
     )
 ]
 

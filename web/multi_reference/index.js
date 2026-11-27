@@ -8,7 +8,7 @@ import {
   installResizeFloor,
 } from "../shared/index.mjs";
 import { isGraphLoading } from "../shared/graph_loading.mjs";
-import { registerPromptInjector } from "../shared/graph_prompt.mjs";
+import { registerPromptInjector } from "../shared/graph_prompt.mjs?v=video-input-2";
 import { installNodeAccent, registerNodeSettings, repaintAccent } from "../shared/node_settings.mjs";
 import {
   CLASS,
@@ -19,9 +19,9 @@ import {
   DEFAULT_H,
   WIDGET_MIN_H,
   injectedState,
-} from "./core.mjs";
+} from "./core.mjs?v=video-input-2";
 // ?v= busts browser cache: ComfyUI only sends Cache-Control:no-store for .js/.css, not .mjs
-import { buildFace, renderFace, destroyFace, injectCSS } from "./ui.mjs?v=0.1.1";
+import { buildFace, renderFace, destroyFace, injectCSS } from "./ui.mjs?v=video-input-2";
 
 registerPromptInjector(CLASS, (node, entry) => {
   entry.inputs = entry.inputs || {};

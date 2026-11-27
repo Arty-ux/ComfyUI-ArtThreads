@@ -18,20 +18,24 @@ export function onGraphToPrompt(fn) {
 }
 
 function activeGraph() {
-  return app.graph || app.rootGraph;
+  return app.rootGraph || app.graph;
 }
 
 export function buildNodeIndex(graph = activeGraph()) {
   const index = new Map();
-  const visit = (g) => {
-    if (!g) return;
+  const ancestors = new Set();
+  const visit = (g, prefix = "") => {
+    if (!g || ancestors.has(g)) return;
+    ancestors.add(g);
     const nodes = g._nodes || g.nodes || [];
     for (const n of nodes) {
       if (!n) continue;
-      index.set(String(n.id), n);
-      const inner = n.subgraph || n.graph || n._graph;
-      if (inner && inner !== g) visit(inner);
+      const id = prefix + n.id;
+      index.set(id, n);
+      const inner = n.subgraph || n._graph;
+      if (inner && inner !== g) visit(inner, id + ":");
     }
+    ancestors.delete(g);
   };
   visit(graph);
   return index;
@@ -40,11 +44,20 @@ export function buildNodeIndex(graph = activeGraph()) {
 /** Serialized workflow.nodes fallback when the live graph node is missing. */
 export function buildWorkflowNodeIndex(workflow) {
   const index = new Map();
-  const nodes = workflow?.nodes;
-  if (!Array.isArray(nodes)) return index;
-  for (const n of nodes) {
-    if (n?.id != null) index.set(String(n.id), n);
-  }
+  const definitions = new Map((workflow?.definitions?.subgraphs || []).map((subgraph) => [subgraph.id, subgraph]));
+  const ancestors = new Set();
+  const visit = (graph, prefix = "") => {
+    if (!graph || ancestors.has(graph)) return;
+    ancestors.add(graph);
+    for (const n of graph.nodes || []) {
+      if (n?.id == null) continue;
+      const id = prefix + n.id;
+      index.set(id, n);
+      visit(definitions.get(n.type), id + ":");
+    }
+    ancestors.delete(graph);
+  };
+  visit(workflow);
   return index;
 }
 
@@ -61,7 +74,7 @@ function workflowNodeAdapter(wfNode, classType) {
 
 export function resolveNodeForPrompt(promptId, graphIndex, workflowIndex, classType) {
   const live = findNode(graphIndex, promptId);
-  if (live) return live;
+  if (live && (!classType || (live.comfyClass || live.type) === classType)) return live;
   const wfNode = findNode(workflowIndex, promptId);
   return workflowNodeAdapter(wfNode, classType);
 }
@@ -69,8 +82,6 @@ export function resolveNodeForPrompt(promptId, graphIndex, workflowIndex, classT
 export function findNode(index, promptId) {
   const sId = String(promptId);
   if (index.has(sId)) return index.get(sId);
-  const tail = sId.includes(":") ? sId.slice(sId.lastIndexOf(":") + 1) : null;
-  if (tail && index.has(tail)) return index.get(tail);
   return null;
 }
 
@@ -87,7 +98,7 @@ export function collectNodesByClass(classType) {
       if (inner && inner !== graph) visit(inner);
     }
   };
-  visit(app.graph);
+  visit(activeGraph());
   return found;
 }
 

@@ -13,7 +13,7 @@ import {
   tagFor,
   displayLabel,
 } from "./core.mjs";
-import { discoverAssets, assetKey, activeMentionKeys } from "./discover.mjs";
+import { discoverAssets, assetKey, activeMentionKeys } from "./discover.mjs?v=video-input-2";
 
 const CARET_ANCHOR_ID = "at-pm-caret-anchor";
 
@@ -627,7 +627,7 @@ function onAcKeydown(e, node, ta) {
 }
 
 export function refreshAssets(node) {
-  const { assets } = discoverAssets(node);
+  const { assets } = (node._atPmDiscoverAssets || discoverAssets)(node);
   const key = assetKey(assets);
   if (node._atPmAssetKey === key) {
     paintBackdrop(node);

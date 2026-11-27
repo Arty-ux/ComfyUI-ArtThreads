@@ -16,6 +16,11 @@ export const DEFAULT_STATE = {
   files: [],
 };
 
+export function imageLimit(node) {
+  const limit = node?.properties?.artThreadsImageLimit;
+  return Number.isInteger(limit) && limit > 0 ? Math.min(limit, MAX_IMAGES) : MAX_IMAGES;
+}
+
 export function readState(node) {
   const raw = node?.properties?.[STATE_PROP];
   const files = Array.isArray(raw?.files) ? raw.files : [];
@@ -23,7 +28,7 @@ export function readState(node) {
   for (const item of files) {
     if (typeof item === "string" && item.trim()) out.push(item.trim());
   }
-  return { files: out.slice(0, MAX_IMAGES) };
+  return { files: out.slice(0, imageLimit(node)) };
 }
 
 export function writeState(node, patch) {
@@ -36,7 +41,7 @@ export function writeState(node, patch) {
       if (typeof item === "string" && item.trim()) files.push(item.trim());
     }
   }
-  const next = { files: files.slice(0, MAX_IMAGES) };
+  const next = { files: files.slice(0, imageLimit(node)) };
   node.properties = node.properties || {};
   node.properties[STATE_PROP] = next;
   return next;

@@ -24,7 +24,7 @@ import {
   NODE_BGCOLOR,
   DEFAULT_ACCENT,
 } from "./core.mjs";
-import { buildFace, renderFace, destroyFace, injectCSS, closeAC, refreshAssets } from "./ui.mjs";
+import { buildFace, renderFace, destroyFace, injectCSS, closeAC, refreshAssets } from "./ui.mjs?v=video-input-2";
 
 registerNodeAccent(CLASS, {
   title: "Prompt Mentions",

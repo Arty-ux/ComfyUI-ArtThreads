@@ -13,7 +13,7 @@ import {
 } from "../shared/index.mjs";
 import { isGraphLoading } from "../shared/graph_loading.mjs";
 import { onRendererChange } from "../shared/renderer_switch.mjs";
-import { registerPromptInjector } from "../shared/graph_prompt.mjs";
+import { registerPromptInjector } from "../shared/graph_prompt.mjs?v=video-input-2";
 import { installNodeAccent, registerNodeSettings } from "../shared/node_settings.mjs";
 import { CLASS_NAMES, NODE_CONFIG, runState, nodeConfig } from "./core.mjs?v=2";
 import { inputSizeKey } from "./input_size.mjs?v=2";

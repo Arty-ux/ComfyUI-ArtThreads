@@ -32,6 +32,7 @@ def test_node_mappings():
         "ArtThreadsMiniMaxH3ReferenceToImageMaxQuality",
         "ArtThreadsLTXUnpackReferences",
         "ArtThreadsLTXStillLength",
+        "ArtThreadsH3VideoReference",
     }
     assert expected == set(NODE_CLASS_MAPPINGS)
     assert expected == set(NODE_DISPLAY_NAME_MAPPINGS)

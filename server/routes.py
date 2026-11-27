@@ -172,6 +172,15 @@ async def api_multi_reference_list(request):
     return web.json_response({"files": names}, headers=_NO_STORE)
 
 
+@_prompt_server().instance.routes.get("/artthreads/api/video_input/list")
+async def api_video_input_list(request):
+    names = _list_input_files("")
+    if names is None:
+        return web.json_response({"files": [], "error": True}, headers=_NO_STORE)
+    files = folder_paths.filter_files_content_types(names, ["video"])
+    return web.json_response({"files": files}, headers=_NO_STORE)
+
+
 @_prompt_server().instance.routes.get("/artthreads/api/monitor/stats")
 async def api_monitor_stats(request):
     payload = {"ok": True}

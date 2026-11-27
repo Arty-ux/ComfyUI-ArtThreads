@@ -2,7 +2,7 @@
 
 import { app } from "/scripts/app.js";
 import { imageFileUrl } from "../multi_reference/api.mjs";
-import { readState as readMultiRef } from "../multi_reference/core.mjs";
+import { readState as readMultiRef } from "../multi_reference/core.mjs?v=video-input-2";
 import { readState as readLoadAudio } from "../load_audio/core.mjs";
 import {
   REF_TO_IMAGE_CLASS,
