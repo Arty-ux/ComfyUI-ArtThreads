@@ -11,9 +11,9 @@ import { installCanvasZoomPassthrough } from "../shared/canvas_zoom.mjs";
 import { installNodeAccent, ACC } from "../shared/node_settings.mjs";
 import { installResizeFloor } from "../shared/resize_floor.mjs";
 import {
-  ROW_H, READOUT_H, BODY_PAD, PICK_CHIPS, PICK_SLIDER,
+  ROW_H, READOUT_H, BODY_PAD, PICK_CHIPS, PICK_SLIDER, PICK_NUMBER,
   readState, writeState, clampToPick,
-} from "./core.mjs?v=2";
+} from "./core.mjs?v=3";
 import { computeLocal } from "./compute.mjs?v=2";
 import { previewCustom } from "./api.mjs?v=2";
 
@@ -120,6 +120,7 @@ export function injectCSS() {
     color:#ddd; font:12px 'Segoe UI',sans-serif; padding:0 7px; outline:none;
   }
   .at-dur-num:focus{ border-color:${ACC}; }
+  .at-dur-manual{ flex:none; min-width:0; }
 
   /* The bundled gear SVG as a mask, never the emoji: an emoji is drawn by the
      OS, so it is a different shape and baseline on every platform. */
@@ -275,17 +276,22 @@ function renderNumber(node, st, pickRow) {
   const input = document.createElement("input");
   input.className = "at-dur-num";
   input.type = "text";
-  input.value = fmt(st.seconds);
-  input.title = "Type the length in seconds";
+  input.value = String(st.seconds);
+  input.inputMode = "decimal";
+  input.setAttribute("aria-label", "Duration in seconds");
+  input.title = "Enter a duration in seconds";
   input.addEventListener("pointerdown", (e) => e.stopPropagation());
-  const commit = () => {
-    const parsed = parseFloat(input.value);
-    const next = Number.isFinite(parsed) ? clampToPick(readState(node), parsed) : readState(node).seconds;
-    writeState(node, { seconds: next });
+  input.addEventListener("change", () => {
+    const value = input.value.trim();
+    const parsed = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(value) ? Number(value.replace(",", ".")) : NaN;
+    const current = readState(node);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      input.value = String(current.seconds);
+      return;
+    }
+    writeState(node, { seconds: clampToPick(current, parsed) });
     renderFace(node);
-  };
-  input.addEventListener("change", commit);
-  input.addEventListener("blur", commit);
+  });
   input.addEventListener("keydown", (e) => {
     e.stopPropagation();
     if (e.key === "Enter") { e.preventDefault(); input.blur(); }
@@ -307,6 +313,24 @@ export function renderFace(node) {
   else if (st.pick === PICK_SLIDER) renderSlider(node, st, pickRow);
   else renderNumber(node, st, pickRow);
 
+  if (st.pick !== PICK_NUMBER) {
+    const manual = document.createElement("button");
+    manual.type = "button";
+    manual.className = "at-dur-chip at-dur-manual";
+    manual.textContent = "Manual";
+    manual.title = "Enter a duration in seconds";
+    manual.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const next = writeState(node, { pick: PICK_NUMBER });
+      writeState(node, { seconds: clampToPick(next, next.seconds) });
+      renderFace(node);
+      const input = pickRow.querySelector(".at-dur-num");
+      input?.focus();
+      input?.select();
+    });
+    pickRow.appendChild(manual);
+  }
+
   const gear = document.createElement("button");
   gear.className = "at-dur-gear";
   gear.title = "Duration settings";
@@ -324,7 +348,7 @@ function writeReadout(readout, seconds, frames, actual, note) {
   readout.className = "at-dur-readout";
   readout.textContent = "";
   const main = document.createElement("span");
-  main.textContent = `${fmt(seconds)} s → ${frames} frames`;
+  main.textContent = `${seconds} s → ${frames} frames`;
   readout.appendChild(main);
   const dim = document.createElement("span");
   dim.className = "dim";

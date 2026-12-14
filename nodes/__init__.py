@@ -24,6 +24,7 @@ _modules = [
     for n in (
         "duration",
         "load_audio",
+        "load_video",
         "multi_reference",
         "prompt_mentions",
         "video_size",

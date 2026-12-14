@@ -124,6 +124,9 @@ export function nearestValue(values, seconds) {
 /** The seconds actually selectable right now, given the pick mode. */
 export function clampToPick(st, seconds) {
   if (st.pick === PICK_CHIPS) return nearestValue(st.values, seconds);
+  if (st.pick === PICK_NUMBER) {
+    return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, 100000) : DEFAULT_STATE.seconds;
+  }
   const lo = Math.min(st.min, st.max);
   const hi = Math.max(st.min, st.max);
   let v = Math.max(lo, Math.min(hi, seconds));

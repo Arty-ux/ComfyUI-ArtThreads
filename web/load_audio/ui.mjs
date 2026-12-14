@@ -148,7 +148,7 @@ function onEsc(e) {
   if (e.key === "Escape" && _popup) { e.stopPropagation(); closePopup(); }
 }
 
-async function openPicker(node, anchor, onPick) {
+export async function openMediaPicker(anchor, current, onPick, listFiles, itemType) {
   closePopup();
   const pop = document.createElement("div");
   pop.className = "at-la-pop";
@@ -165,7 +165,7 @@ async function openPicker(node, anchor, onPick) {
 
   // Re-listed on EVERY open, so a file dropped into input/ shows up without
   // pressing R (which cannot reach a custom popup) or restarting.
-  const { files, error } = await listAudioFiles();
+  const { files, error } = await listFiles();
   if (_popup !== pop) return;            // closed while we were waiting
   pop.textContent = "";
   if (error || !files.length) {
@@ -173,13 +173,12 @@ async function openPicker(node, anchor, onPick) {
     em.className = "em";
     em.textContent = error
       ? "could not read the input folder"
-      : "no sound files in ComfyUI's input folder";
+      : "no " + itemType + " in ComfyUI's input folder";
     pop.appendChild(em);
   } else {
-    const cur = readState(node).file;
     for (const name of files) {
       const it = document.createElement("div");
-      it.className = "it" + (name === cur ? " on" : "");
+      it.className = "it" + (name === current ? " on" : "");
       it.textContent = name;
       it.title = name;
       it.addEventListener("click", () => { closePopup(); onPick(name); });
@@ -212,7 +211,7 @@ function durationWired(node) {
  * because a bypassed node passes its own input through and never produces this
  * value, and read the DIRECT upstream only.
  */
-function upstreamSeconds(node) {
+export function upstreamSeconds(node) {
   const slot = secondsSlot(node);
   if (!slot || slot.link == null) return null;
   const graph = node.graph;
@@ -322,11 +321,11 @@ export function buildFace(node, openPanel, onFileChange) {
   ar.textContent = "▼";
   file.append(nm, ar);
   file.title = "Choose a sound file from ComfyUI's input folder";
-  file.addEventListener("click", () => openPicker(node, file, (name) => {
+  file.addEventListener("click", () => openMediaPicker(file, readState(node).file, (name) => {
     selectFile(node, name);
     renderFace(node);
     onFileChange?.();
-  }));
+  }, listAudioFiles, "sound files"));
 
   const up = document.createElement("div");
   up.className = "btn";

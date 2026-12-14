@@ -8,6 +8,7 @@ ArtThreads UI nodes for ComfyUI.
 |-------|--------------|
 | `ArtThreadsDuration` | Duration ArtThreads |
 | `ArtThreadsLoadAudio` | Load Audio ArtThreads |
+| `ArtThreadsLoadVideo` | Load Video ArtThreads |
 | `ArtThreadsMultiReference` | Multi Reference ArtThreads |
 | `ArtThreadsMiniMaxH3ReferenceToImage` | Reference to Image ArtThreads |
 | `ArtThreadsMiniMaxH3ReferenceToImageMaxQuality` | Reference to Image Max Quality ArtThreads |
@@ -79,6 +80,16 @@ MiniMax-style prompt editor with `@` autocomplete over wired ArtThreads refs.
 - Stored tags are canonical forms: `<Picture N>`, `<Audio N>`, `<Source Audio>`, `<Video N>`
 - Bypassed Load Audio nodes are omitted from the tray and `@` list
 - Output `prompt` (`STRING`) — wire into Reference to Image, Fixed Audio Refs, or LTX `CLIPTextEncode`
+
+### Load Video
+
+Select, upload, and preview a reference clip. Set its start and an optional length,
+or wire the `seconds` output of Duration ArtThreads. The node prepares reference
+frames for MiniMax H3's 24 FPS timeline. The length of the generated video still
+comes from the Duration node.
+
+Connect `reference_frames` to H3's `ref_video_0` and use `<Video 1>` in Prompt
+Mentions. The video switch can omit the reference while keeping the graph wired.
 
 ## Install
 

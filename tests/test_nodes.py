@@ -22,6 +22,8 @@ def test_node_mappings():
     expected = {
         "ArtThreadsDuration",
         "ArtThreadsLoadAudio",
+        "ArtThreadsLoadVideo",
+        "ArtThreadsResampleVideoFrames",
         "ArtThreadsMultiReference",
         "ArtThreadsPromptMentions",
         "ArtThreadsVideoSize",

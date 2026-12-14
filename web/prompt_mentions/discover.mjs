@@ -291,13 +291,17 @@ function videoAssetsFromFixed(fixed) {
     if (slot >= 0) origin = linkedOriginBySlot(fixed, slot);
   }
   if (!origin || !isNodeActive(origin)) return assets;
+  const loadVideo = nodeClass(origin) === "ArtThreadsLoadVideo";
+  const state = loadVideo ? origin.properties?.loadVideoState : null;
+  const file = typeof state?.file === "string" ? state.file : "";
+  if (loadVideo && (!file || state?.enabled === false)) return assets;
   assets.push({
     id: "video-1",
     kind: "Video",
     ordinal: 1,
     label: displayLabel("Video", 1),
-    file: "",
-    title: origin.title || "Video 1",
+    file,
+    title: file || origin.title || "Video 1",
     thumb: "",
     nodeId: origin.id,
   });

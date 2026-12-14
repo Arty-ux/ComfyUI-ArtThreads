@@ -8,7 +8,7 @@ import { app } from "/scripts/app.js";
 import { createAccentSection, accentOf } from "../shared/node_settings.mjs";
 import {
   PICK_CHIPS, PICK_SLIDER, PICK_NUMBER, readState, writeState, clampToPick,
-} from "./core.mjs?v=2";
+} from "./core.mjs?v=3";
 import { RECIPES, CUSTOM_NAME, recipePatch, matchRecipe } from "./recipes.mjs?v=2";
 import { computeLocal } from "./compute.mjs?v=2";
 import { previewCustom } from "./api.mjs?v=2";
@@ -127,7 +127,7 @@ function buildPreview(node, onDone) {
   const st = readState(node);
   const list = st.pick === PICK_CHIPS
     ? st.values
-    : (() => {
+    : st.pick === PICK_NUMBER ? [st.seconds] : (() => {
         // A range cannot list every value, so show the ends and the middle -
         // enough to see the pattern and spot a recipe that is wrong.
         const lo = Math.min(st.min, st.max), hi = Math.max(st.min, st.max);
@@ -321,7 +321,7 @@ function fill(bd, node, changed) {
   for (const [mode, label, tip] of [
     [PICK_CHIPS, "Buttons", "Show one button per allowed length. Best for a few choices."],
     [PICK_SLIDER, "Slider", "Drag between a smallest and largest length."],
-    [PICK_NUMBER, "Type it", "Type any length inside the range."],
+    [PICK_NUMBER, "Manual", "Enter seconds directly on the node."],
   ]) {
     const p = document.createElement("div");
     p.className = "pill" + (st.pick === mode ? " on" : "");
@@ -360,6 +360,11 @@ function fill(bd, node, changed) {
     const note = document.createElement("div");
     note.className = "note";
     note.textContent = "Comma-separated lengths in seconds. They are sorted for you.";
+    allowed.appendChild(note);
+  } else if (st.pick === PICK_NUMBER) {
+    const note = document.createElement("div");
+    note.className = "note";
+    note.textContent = "Enter a positive number of seconds on the node. Slider limits and step apply to Slider mode.";
     allowed.appendChild(note);
   } else {
     const row = document.createElement("div");
