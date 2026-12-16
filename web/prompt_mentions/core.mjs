@@ -7,6 +7,7 @@ export const REF_TO_IMAGE_MAX_QUALITY_CLASS = "ArtThreadsMiniMaxH3ReferenceToIma
 export const LTX_UNPACK_CLASS = "ArtThreadsLTXUnpackReferences";
 export const MULTIREF_CLASS = "ArtThreadsMultiReference";
 export const LOAD_AUDIO_CLASS = "ArtThreadsLoadAudio";
+export const AUDIO_TIMELINE_CLASS = "ArtThreadsAudioTimeline";
 export const AUTO_AUDIO_CLASS = "H3AutoAudioControl";
 
 /** Conditioning nodes that accept ArtThreads Multi Reference + prompt mentions. */

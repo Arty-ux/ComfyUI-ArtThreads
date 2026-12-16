@@ -12,6 +12,7 @@ import {
   MULTIREF_BRIDGE_CLASSES,
   MULTIREF_CLASS,
   LOAD_AUDIO_CLASS,
+  AUDIO_TIMELINE_CLASS,
   AUTO_AUDIO_CLASS,
   displayLabel,
   officialType,
@@ -68,6 +69,12 @@ function linkTargetSlot(link) {
   if (!link) return null;
   if (Array.isArray(link)) return link[4];
   return link.target_slot ?? link.targetSlot ?? null;
+}
+
+function linkOriginSlot(link) {
+  if (!link) return null;
+  if (Array.isArray(link)) return link[2];
+  return link.origin_slot ?? link.originSlot ?? null;
 }
 
 function getNodeById(graph, id) {
@@ -213,6 +220,56 @@ function resolveLoadAudio(origin) {
   return null;
 }
 
+function timelineAudioAsset(timeline, outputSlot) {
+  if (!timeline || nodeClass(timeline) !== AUDIO_TIMELINE_CLASS || !isNodeActive(timeline)) return null;
+  const slot = Number(outputSlot);
+  if (!Number.isInteger(slot) || slot < 0 || slot > 2) return null;
+  const trackStates = timeline.properties?.audioTimelineState?.tracks || {};
+  const inputNames = (timeline.inputs || [])
+    .map((input) => input?.name || "")
+    .filter((name) => /^audio_\d+$/.test(name));
+
+  if (slot === 0) {
+    const sources = inputNames
+      .map((name) => {
+        const origin = linkedOrigin(timeline, name);
+        if (!isNodeActive(origin)) return null;
+        const loadNode = resolveLoadAudio(origin);
+        const state = loadNode ? readLoadAudio(loadNode) : null;
+        return {
+          file: state?.file || "",
+          title: (loadNode?.title || origin.title || name).replace(/^\d+\.\s*/, "").trim(),
+          nodeId: loadNode?.id ?? origin.id,
+        };
+      })
+      .filter(Boolean);
+    if (!sources.length) return null;
+    return {
+      kind: "Source",
+      ordinal: 0,
+      file: sources.map((source) => source.file).filter(Boolean).join(" + "),
+      title: `Audio Timeline: ${sources.map((source) => source.title).join(" + ")}`,
+      nodeId: timeline.id,
+    };
+  }
+
+  const trackName = Object.keys(trackStates).find(
+    (name) => Number(trackStates[name]?.reference) === slot,
+  );
+  if (!trackName) return null;
+  const origin = linkedOrigin(timeline, trackName);
+  if (!isNodeActive(origin)) return null;
+  const loadNode = resolveLoadAudio(origin);
+  const state = loadNode ? readLoadAudio(loadNode) : null;
+  return {
+    kind: "Audio",
+    ordinal: slot,
+    file: state?.file || "",
+    title: (loadNode?.title || origin.title || `Audio ${slot}`).replace(/^\d+\.\s*/, "").trim(),
+    nodeId: loadNode?.id ?? origin.id,
+  };
+}
+
 function sourceAudioAsset(graph) {
   if (!graph) return null;
   const nodes = graph._nodes || graph.nodes || [];
@@ -231,6 +288,21 @@ function sourceAudioAsset(graph) {
     if (slot >= 0) origin = linkedOriginBySlot(auto, slot);
   }
   if (!origin) return null;
+
+  if (nodeClass(origin) === AUDIO_TIMELINE_CLASS) {
+    const input = findInput(auto, "source_audio");
+    const link = resolveLink(auto.graph || graph, input?.link);
+    const asset = timelineAudioAsset(origin, linkOriginSlot(link));
+    if (!asset) return null;
+    return {
+      ...asset,
+      id: "source-audio",
+      kind: "Source",
+      ordinal: 0,
+      label: displayLabel("Source", 0),
+      thumb: "",
+    };
+  }
 
   const loadNode = resolveLoadAudio(origin);
   if (!isNodeActive(loadNode || origin)) return null;
@@ -261,6 +333,21 @@ function audioAssetsFromFixed(fixed) {
       if (slot >= 0) origin = linkedOriginBySlot(fixed, slot);
     }
     if (!origin) continue;
+    if (nodeClass(origin) === AUDIO_TIMELINE_CLASS) {
+      const input = findInput(fixed, inputName);
+      const link = resolveLink(fixed.graph || activeGraph(), input?.link);
+      const asset = timelineAudioAsset(origin, linkOriginSlot(link));
+      if (!asset) continue;
+      assets.push({
+        ...asset,
+        id: `audio-${i + 1}`,
+        kind: "Audio",
+        ordinal: i + 1,
+        label: displayLabel("Audio", i + 1),
+        thumb: "",
+      });
+      continue;
+    }
     const loadNode = resolveLoadAudio(origin);
     // Bypassed / muted Load Audio stays wired but is not an active @ ref.
     if (!isNodeActive(loadNode || origin)) continue;

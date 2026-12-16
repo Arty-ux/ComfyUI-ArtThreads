@@ -113,7 +113,8 @@ export function injectCSS() {
 
   .at-la-pop{
     position:fixed; z-index:10900; background:#232323; border:1px solid #555;
-    border-radius:6px; box-shadow:0 10px 30px rgba(0,0,0,0.5); overflow:auto;
+    border-radius:6px; box-shadow:0 10px 30px rgba(0,0,0,0.5);
+    max-height:min(60vh,480px); overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain;
     font-family:'Segoe UI',sans-serif; padding:0.25em 0;
   }
   .at-la-pop .it{

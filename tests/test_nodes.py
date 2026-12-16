@@ -22,6 +22,7 @@ def test_node_mappings():
     expected = {
         "ArtThreadsDuration",
         "ArtThreadsLoadAudio",
+        "ArtThreadsAudioTimeline",
         "ArtThreadsLoadVideo",
         "ArtThreadsResampleVideoFrames",
         "ArtThreadsMultiReference",
@@ -87,6 +88,25 @@ def test_duration_4s_trim_fits_generated_frames():
     assert seconds == 4.0
     assert frames >= 124
     assert end_ok(frames, trim_start, trim_dur)
+
+
+def test_audio_timeline_accepts_dynamic_audio_inputs_and_duration():
+    torch = pytest.importorskip("torch")
+    mod = _load_module("artthreads_audio_timeline_node", "nodes/audio_timeline.py")
+    node = mod.ArtThreadsAudioTimeline()
+    clip = {
+        "waveform": torch.full((1, 1, 1600), 0.25, dtype=torch.float32),
+        "sample_rate": 32000,
+    }
+    state = '{"tracks":{"audio_2":{"start":0.5,"kind":"dialogue","reference":0}}}'
+
+    one_second, _ref1, _ref2 = node.run(1.0, state, audio_2=clip)
+    two_seconds, _ref1, _ref2 = node.run(2.0, state, audio_2=clip)
+
+    assert one_second["waveform"].shape == (1, 1, 32000)
+    assert one_second["waveform"][0, 0, :16000].eq(0).all()
+    assert one_second["waveform"][0, 0, 16000].item() == pytest.approx(0.25)
+    assert two_seconds["waveform"].shape == (1, 1, 64000)
 
 
 def test_video_size_run():
