@@ -8,7 +8,7 @@ import {
 } from "../shared/index.mjs";
 import { registerPromptInjector } from "../shared/graph_prompt.mjs?v=video-input-2";
 import { HIDDEN_INPUT, CLASS, injectedState, timelineInputs, writeState } from "./core.mjs";
-import { buildFace, destroyFace, renderFace } from "./ui.mjs?v=timeline-preview-1";
+import { buildFace, destroyFace, renderFace } from "./ui.mjs?v=timeline-playhead-1";
 
 const MIN_H = 205;
 const DEFAULT_W = 620;

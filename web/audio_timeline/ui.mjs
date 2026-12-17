@@ -1,7 +1,7 @@
 import { ACC, accentOf } from "../shared/node_settings.mjs";
 import { audioFileUrl } from "../load_audio/api.mjs";
 import { loadPeaks, makePlayer } from "../load_audio/waveform.mjs";
-import { createPreviewControl } from "./preview.mjs";
+import { createPreviewControl } from "./preview.mjs?v=playhead-1";
 import {
   DEFAULT_DURATION,
   formatTime,
@@ -30,12 +30,17 @@ function injectCSS() {
   .${ROOT} .add:hover,.${ROOT} .remove:hover{border-color:${ACC};color:#fff}
   .${ROOT} .preview-status{color:#bbb;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .${ROOT} .duration{white-space:nowrap;margin-left:auto;color:${ACC};font-variant-numeric:tabular-nums}
-  .${ROOT} .ruler{height:19px;flex:none;color:#858b95;font-size:10px}
+  .${ROOT} .timeline-body{position:relative;display:flex;flex:1;min-height:0;flex-direction:column;gap:7px}
+  .${ROOT} .ruler{height:19px;flex:none;margin-inline:6px;overflow:hidden;scrollbar-gutter:stable;
+    color:#858b95;font-size:10px}
+  .${ROOT} .playhead{position:absolute;top:0;bottom:0;left:0;width:2px;z-index:1;
+    background:#fff;box-shadow:0 0 3px #000;pointer-events:none}
   .${ROOT} .ruler-label{width:210px;flex:none}
   .${ROOT} .scale{position:relative;flex:1;height:100%;border-bottom:1px solid #343a43}
   .${ROOT} .tick{position:absolute;bottom:0;height:7px;border-left:1px solid #505761}
   .${ROOT} .tick span{position:absolute;left:3px;bottom:7px;white-space:nowrap}
-  .${ROOT} .tracks{display:flex;flex:1;min-height:0;flex-direction:column;gap:5px;overflow:auto}
+  .${ROOT} .tick.end span{left:auto;right:3px}
+  .${ROOT} .tracks{display:flex;flex:1;min-height:0;flex-direction:column;gap:5px;overflow:auto;scrollbar-gutter:stable}
   .${ROOT} .track{min-height:45px;padding:4px 5px;background:#1d2127;border:1px solid #303740;
     border-radius:5px}
   .${ROOT} .track-meta{width:210px;min-width:210px;display:flex;flex-direction:column;gap:3px}
@@ -292,7 +297,6 @@ export function buildFace(node, addTrack, removeTrack) {
   previewStatus.className = "preview-status";
   previewStatus.setAttribute("role", "status");
   top.append(add, play, previewStatus, durationLabel);
-  node._atAudioTimelineStopPreview = createPreviewControl(play, previewStatus, () => previewRequest(node));
 
   const ruler = document.createElement("div");
   ruler.className = "ruler";
@@ -307,7 +311,21 @@ export function buildFace(node, addTrack, removeTrack) {
   tracks.className = "tracks";
   const footer = document.createElement("div");
   footer.className = "footer";
-  root.append(top, ruler, tracks, footer);
+  const body = document.createElement("div");
+  body.className = "timeline-body";
+  const playhead = document.createElement("div");
+  playhead.className = "playhead";
+  playhead.hidden = true;
+  playhead.setAttribute("aria-hidden", "true");
+  body.append(ruler, tracks, playhead);
+  root.append(top, body, footer);
+
+  node._atAudioTimelineStopPreview = createPreviewControl(play, previewStatus, () => previewRequest(node), (progress) => {
+    playhead.hidden = progress === null;
+    if (progress === null) return;
+    const x = scale.offsetLeft + progress * Math.max(0, scale.offsetWidth - playhead.offsetWidth);
+    playhead.style.transform = `translateX(${x}px)`;
+  });
 
   let renderToken = 0;
   let lastSignature = null;
@@ -329,7 +347,7 @@ export function buildFace(node, addTrack, removeTrack) {
     const tickStep = sceneSeconds > 10 ? 2 : 1;
     for (let seconds = 0; seconds <= sceneSeconds; seconds += tickStep) {
       const tick = document.createElement("div");
-      tick.className = "tick";
+      tick.className = seconds === sceneSeconds ? "tick end" : "tick";
       tick.style.left = `${(seconds / sceneSeconds) * 100}%`;
       const label = document.createElement("span");
       label.textContent = formatTime(seconds);

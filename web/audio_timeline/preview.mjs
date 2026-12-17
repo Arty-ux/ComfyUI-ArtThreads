@@ -2,11 +2,14 @@ import { artApiUrl } from "../shared/api_url.mjs";
 
 let audioContext;
 
-export function createPreviewControl(button, status, getRequest) {
+export function createPreviewControl(button, status, getRequest, showProgress) {
   let request = null;
   let playing = null;
+  let animationFrame = 0;
 
   function stop() {
+    cancelAnimationFrame(animationFrame);
+    showProgress(null);
     request?.abort();
     request = null;
     if (playing) {
@@ -62,10 +65,18 @@ export function createPreviewControl(button, status, getRequest) {
         source.disconnect();
         stop();
       };
-      source.start();
+      const startedAt = audioContext.currentTime;
+      source.start(startedAt);
       playing = source;
       request = null;
       status.textContent = "Playing master mix";
+
+      function updatePlayhead() {
+        const progress = (audioContext.currentTime - startedAt) / buffer.duration;
+        showProgress(Math.max(0, Math.min(1, progress)));
+        animationFrame = requestAnimationFrame(updatePlayhead);
+      }
+      updatePlayhead();
     } catch (error) {
       if (request !== controller) return;
       stop();
