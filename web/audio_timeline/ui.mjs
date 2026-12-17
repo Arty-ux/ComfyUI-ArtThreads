@@ -1,6 +1,7 @@
 import { ACC, accentOf } from "../shared/node_settings.mjs";
 import { audioFileUrl } from "../load_audio/api.mjs";
 import { loadPeaks, makePlayer } from "../load_audio/waveform.mjs";
+import { createPreviewControl } from "./preview.mjs";
 import {
   DEFAULT_DURATION,
   formatTime,
@@ -27,7 +28,8 @@ function injectCSS() {
   .${ROOT} .add,.${ROOT} .remove{border:1px solid #444;border-radius:5px;color:#ddd;
     background:#22262c;padding:5px 9px;cursor:pointer;font:inherit}
   .${ROOT} .add:hover,.${ROOT} .remove:hover{border-color:${ACC};color:#fff}
-  .${ROOT} .duration{margin-left:auto;color:${ACC};font-variant-numeric:tabular-nums}
+  .${ROOT} .preview-status{color:#bbb;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .${ROOT} .duration{white-space:nowrap;margin-left:auto;color:${ACC};font-variant-numeric:tabular-nums}
   .${ROOT} .ruler{height:19px;flex:none;color:#858b95;font-size:10px}
   .${ROOT} .ruler-label{width:210px;flex:none}
   .${ROOT} .scale{position:relative;flex:1;height:100%;border-bottom:1px solid #343a43}
@@ -76,11 +78,43 @@ function sourceFile(upstream) {
   const state = upstream?.properties?.loadAudioState;
   if (state?.file) return { file: state.file, state };
   const values = upstream?.widgets_values;
-  const file = Array.isArray(values) ? values.find((value) => typeof value === "string" && /\.(wav|mp3|flac|ogg|opus|m4a|aac|wma|aiff?)$/i.test(value)) : "";
+  const file = upstream?.widgets?.find((widget) => widget.name === "audio")?.value
+    || (Array.isArray(values) ? values.find((value) => typeof value === "string" && /\.(wav|mp3|flac|ogg|opus|m4a|aac|wma|aiff?)$/i.test(value)) : "");
   return file ? { file, state: null } : null;
 }
 
-function sourceSignature(node, duration = sceneDuration(node)) {
+function previewRequest(node) {
+  const duration = sceneDuration(node);
+  if (!duration) throw new Error("Connect Duration ArtThreads to preview the timeline.");
+  const saved = readState(node).tracks;
+  const tracks = {};
+  const sources = {};
+  for (const input of timelineInputs(node)) {
+    if (input.link == null) continue;
+    const upstream = upstreamNode(node, input);
+    const name = input.label || input.name;
+    const type = upstream?.comfyClass || upstream?.type;
+    if (!upstream || upstream.mode === 2 || upstream.mode === 4) {
+      throw new Error(`${name} has no active audio source.`);
+    }
+    if (type === "ArtThreadsLoadAudio") {
+      if (upstream.inputs?.some((socket) => socket.name === "seconds" && socket.link != null)) {
+        throw new Error(`Disconnect the seconds input of the Load Audio node for ${name}.`);
+      }
+      sources[input.name] = upstream.properties?.loadAudioState;
+    } else if (type === "LoadAudio" && !upstream.inputs?.some((socket) => socket.name === "audio" && socket.link != null)) {
+      sources[input.name] = { file: sourceFile(upstream)?.file, whenUnwired: "whole" };
+    } else {
+      throw new Error(`Connect ${name} to Load Audio or Load Audio ArtThreads to preview it.`);
+    }
+    if (!sources[input.name]?.file) throw new Error(`Choose an audio file for ${name}.`);
+    tracks[input.name] = saved[input.name] || { start: 0, kind: "dialogue", reference: 0 };
+  }
+  if (!Object.keys(sources).length) throw new Error("Connect a Load Audio output to preview the timeline.");
+  return { duration, state: { tracks }, sources };
+}
+
+function sourceSignature(node, duration = sceneDuration(node), withMetadata = true) {
   const tracks = timelineInputs(node).map((input) => {
     const upstream = upstreamNode(node, input);
     const source = sourceFile(upstream);
@@ -89,14 +123,15 @@ function sourceSignature(node, duration = sceneDuration(node)) {
       input.name,
       input.link,
       graphLink(node, input)?.origin_id ?? null,
+      upstream?.mode ?? null,
+      upstream?.inputs?.find((socket) => socket.name === "audio" || socket.name === "seconds")?.link ?? null,
       source?.file ?? "",
       state?.start ?? null,
       state?.length ?? null,
       state?.whenUnwired ?? null,
       state?.whenShort ?? null,
       upstream?._atLaToken ?? null,
-      upstream?._atLaPeaks?.duration ?? null,
-      upstream?._atLaDur ?? null,
+      ...(withMetadata ? [upstream?._atLaPeaks?.duration, upstream?._atLaDur] : []),
     ];
   });
   return JSON.stringify([duration, tracks]);
@@ -213,6 +248,9 @@ function makeSelect(current, options, onChange, label) {
 
 function setTrackState(node, name, patch) {
   const current = readState(node).tracks[name] || { start: 0, kind: "dialogue", reference: 0 };
+  if (Object.entries(patch).some(([key, value]) => current[key] !== value)) {
+    node._atAudioTimelineStopPreview?.();
+  }
   writeState(node, { tracks: { [name]: { ...current, ...patch } } });
   node.setDirtyCanvas?.(true, true);
   node.graph?.setDirtyCanvas?.(true, true);
@@ -245,7 +283,16 @@ export function buildFace(node, addTrack, removeTrack) {
   add.addEventListener("click", addTrack);
   const durationLabel = document.createElement("span");
   durationLabel.className = "duration";
-  top.append(add, durationLabel);
+  const play = document.createElement("button");
+  play.type = "button";
+  play.className = "add";
+  play.title = "Play the complete master mix (Audio 1)";
+  play.textContent = "▶ Play Timeline";
+  const previewStatus = document.createElement("span");
+  previewStatus.className = "preview-status";
+  previewStatus.setAttribute("role", "status");
+  top.append(add, play, previewStatus, durationLabel);
+  node._atAudioTimelineStopPreview = createPreviewControl(play, previewStatus, () => previewRequest(node));
 
   const ruler = document.createElement("div");
   ruler.className = "ruler";
@@ -264,10 +311,16 @@ export function buildFace(node, addTrack, removeTrack) {
 
   let renderToken = 0;
   let lastSignature = null;
+  let lastPreviewSignature = null;
   async function render() {
     const token = ++renderToken;
     const duration = sceneDuration(node);
     lastSignature = sourceSignature(node, duration);
+    const previewSignature = sourceSignature(node, duration, false);
+    if (lastPreviewSignature !== null && previewSignature !== lastPreviewSignature) {
+      node._atAudioTimelineStopPreview();
+    }
+    lastPreviewSignature = previewSignature;
     const sceneSeconds = duration || DEFAULT_DURATION;
     durationLabel.textContent = duration
       ? `${formatTime(duration)} scene`
@@ -399,7 +452,6 @@ export function buildFace(node, addTrack, removeTrack) {
   node._atAudioTimelineWatch = setInterval(() => {
     const signature = sourceSignature(node);
     if (signature === lastSignature) return;
-    lastSignature = signature;
     render();
   }, 250);
   return root;
@@ -439,5 +491,7 @@ export function destroyFace(node) {
     clearInterval(node._atAudioTimelineWatch);
     node._atAudioTimelineWatch = null;
   }
+  node._atAudioTimelineStopPreview?.();
+  node._atAudioTimelineStopPreview = null;
   node._atAudioTimelineRender = null;
 }

@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+import asyncio
+import io
+import json
 import os
 import shutil
 import subprocess
 import sys
 import threading
 import time
+import wave
 
 import folder_paths
 from aiohttp import web
 
+from lib.audio_window import plan_window
 from lib.monitor_stats import (
     NVIDIA_SMI_ARGS,
     gpu_extras_for,
@@ -225,6 +230,59 @@ async def api_monitor_stats(request):
             ]
 
     return web.json_response(payload, headers=_NO_STORE)
+
+
+def _audio_timeline_wav(data):
+    from nodes import NODE_CLASS_MAPPINGS
+    from lib.audio_timeline import MAX_SCENE_SECONDS, parse_timeline_state
+
+    if not isinstance(data, dict) or not isinstance(data.get("sources"), dict):
+        raise ValueError("Invalid audio timeline preview request.")
+    try:
+        duration = float(data.get("duration"))
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("Connect Duration ArtThreads to preview the timeline.") from exc
+    if not 0 < duration <= MAX_SCENE_SECONDS:
+        raise ValueError(f"Scene duration must be between 0 and {MAX_SCENE_SECONDS:g} seconds.")
+
+    state = json.dumps(data.get("state", {}))
+    tracks = parse_timeline_state(state)
+    sources = data["sources"]
+    if not sources or not sources.keys() <= tracks.keys():
+        raise ValueError("Connect a Load Audio output to preview the timeline.")
+
+    loader = NODE_CLASS_MAPPINGS["ArtThreadsLoadAudio"]()
+    clips = {}
+    for name, settings in sources.items():
+        if not isinstance(settings, dict) or not isinstance(settings.get("file"), str):
+            raise ValueError(f"Choose an audio file for {name}.")
+        if settings.get("whenUnwired") == "length":
+            length = plan_window(0, 1000, 0, settings.get("length"))["want"] / 1000
+            if tracks[name]["start"] + length > duration + 0.001:
+                raise ValueError(f"{name} extends past the scene end. Move it earlier or increase Duration.")
+        clips[name] = loader.run(LoadAudioState=json.dumps(settings))["result"][0]
+
+    timeline = NODE_CLASS_MAPPINGS["ArtThreadsAudioTimeline"]()
+    mixed = timeline.run(duration, AudioTimelineState=state, **clips)[0]
+    waveform = mixed["waveform"][0].transpose(0, 1)
+    pcm = waveform.clamp(-1, 1).mul(32767).round().short().numpy().astype("<i2", copy=False)
+    output = io.BytesIO()
+    with wave.open(output, "wb") as wav:
+        wav.setnchannels(waveform.shape[1])
+        wav.setsampwidth(2)
+        wav.setframerate(mixed["sample_rate"])
+        wav.writeframes(pcm.tobytes())
+    return output.getvalue()
+
+
+@_prompt_server().instance.routes.post("/artthreads/api/audio_timeline/preview")
+async def api_audio_timeline_preview(request):
+    try:
+        data = await request.json()
+        audio = await asyncio.to_thread(_audio_timeline_wav, data)
+    except (ValueError, OverflowError) as exc:
+        return web.json_response({"error": str(exc)}, status=400, headers=_NO_STORE)
+    return web.Response(body=audio, content_type="audio/wav", headers=_NO_STORE)
 
 
 @_prompt_server().instance.routes.post("/artthreads/api/duration/preview")
